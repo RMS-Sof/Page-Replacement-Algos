@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Page Replacement Algorithms Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c1220',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0.4; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .cell-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-400 p-[1px] shadow-lg shadow-indigo-500/20">
+            <div class="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
+              <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+              </svg>
+            </div>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+              PageFault <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">VMM LAB by Prof. Rahul M. Samant</span>
+            </h1>
+            <p class="text-xs text-slate-400">OS Virtual Memory Page Replacement Simulator & Belady Analyzer</p>
+          </div>
+        </div>
+
+        <!-- Mobile Guide Button -->
+        <button onclick="toggleModal('guide-modal')" class="lg:hidden px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium flex items-center gap-1.5">
+          <span>Algorithms Guide</span>
+        </button>
+      </div>
+
+      <!-- Algorithm Selector Tabs + Guide Button -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center p-1 rounded-xl bg-slate-900 border border-slate-800 gap-1" role="tablist">
+          <button onclick="selectAlgorithm('FIFO')" id="tab-FIFO" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-indigo-600 text-white shadow">FIFO</button>
+          <button onclick="selectAlgorithm('LRU')" id="tab-LRU" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">LRU</button>
+          <button onclick="selectAlgorithm('OPT')" id="tab-OPT" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">Optimal (OPT)</button>
+          <button onclick="selectAlgorithm('MRU')" id="tab-MRU" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">MRU</button>
+          <button onclick="selectAlgorithm('LFU')" id="tab-LFU" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">LFU</button>
+          <button onclick="selectAlgorithm('CLOCK')" id="tab-CLOCK" class="algo-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white">Clock (2nd Chance)</button>
+        </div>
+
+        <button onclick="toggleModal('guide-modal')" class="hidden lg:flex px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 text-xs font-medium items-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>Pseudocode & Guide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Configuration & Playback Bar -->
+    <section class="bg-slate-900/75 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <!-- Reference String Input (7 cols) -->
+        <div class="lg:col-span-7 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="ref-input" class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              Page Reference String (Space or Comma Separated)
+            </label>
+            <span id="ref-count-badge" class="text-[11px] font-mono text-slate-400">20 references</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="ref-input" type="text" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1"
+              oninput="handleReferenceInput()"
+              placeholder="e.g. 7 0 1 2 0 3 0 4 2 3 0 3 2"
+              class="flex-1 bg-slate-950 border border-slate-700/90 focus:border-cyan-500 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none" />
+          </div>
+          <!-- Preset Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[11px] font-medium text-slate-400 mr-1">Presets:</span>
+            <button onclick="applyPreset('classic')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+              Classic Textbook (20)
+            </button>
+            <button onclick="applyPreset('belady')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-medium border border-amber-500/30 transition">
+              ⚠️ Belady's Anomaly (12)
+            </button>
+            <button onclick="applyPreset('locality')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium border border-slate-700 transition">
+              Locality Loop (16)
+            </button>
+            <button onclick="applyPreset('random')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-medium border border-slate-700 transition">
+              🎲 Random (18)
+            </button>
+          </div>
+        </div>
+
+        <!-- Frame Count & Playback Controls (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col justify-between gap-3 bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Frame Count Selector -->
+            <div class="flex items-center gap-2">
+              <label for="frame-select" class="text-xs font-semibold text-slate-300">Physical Frames:</label>
+              <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+                <button onclick="setFrames(2)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold text-slate-400 hover:text-white" data-f="2">2</button>
+                <button onclick="setFrames(3)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold bg-cyan-600 text-white" data-f="3">3</button>
+                <button onclick="setFrames(4)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold text-slate-400 hover:text-white" data-f="4">4</button>
+                <button onclick="setFrames(5)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold text-slate-400 hover:text-white" data-f="5">5</button>
+                <button onclick="setFrames(6)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold text-slate-400 hover:text-white" data-f="6">6</button>
+                <button onclick="setFrames(7)" class="frame-btn px-2.5 py-1 rounded-md font-mono text-xs font-bold text-slate-400 hover:text-white" data-f="7">7</button>
+              </div>
+            </div>
+
+            <!-- Speed Slider -->
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400">Speed:</span>
+              <input id="speed-slider" type="range" min="150" max="1200" step="150" value="600" class="w-20 accent-cyan-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Transport Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80">
+            <button onclick="resetPlayback()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition" title="Reset to Step 0">
+              ↺ Reset
+            </button>
+            <button onclick="stepBackward()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition" title="Previous Step">
+              ◀ Prev
+            </button>
+            <button onclick="stepForward()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition" title="Next Step">
+              Next ▶
+            </button>
+            <button id="btn-autoplay" onclick="toggleAutoPlay()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition">
+              ▶ Auto-Play
+            </button>
+            <button onclick="runAllSteps()" class="ml-auto px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-xs font-semibold transition">
+              Run All ⏭
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Metrics Row -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+      <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Progress</div>
+        <div id="metric-progress" class="text-2xl font-mono font-bold text-white mt-1">20 / 20</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Pages processed</div>
+      </div>
+
+      <div class="bg-slate-900/75 border border-emerald-900/50 rounded-2xl p-4 shadow-lg">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Page Hits</div>
+        <div id="metric-hits" class="text-2xl font-mono font-bold text-emerald-400 mt-1">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Found in RAM</div>
+      </div>
+
+      <div class="bg-slate-900/75 border border-rose-900/50 rounded-2xl p-4 shadow-lg">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Page Faults</div>
+        <div id="metric-faults" class="text-2xl font-mono font-bold text-rose-400 mt-1">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Disk fetches / evictions</div>
+      </div>
+
+      <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Hit Ratio</span>
+          <span id="metric-hit-pct" class="font-mono text-sm font-bold text-cyan-300">0.0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800 mt-3 p-0.5">
+          <div id="bar-hit-ratio" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1.5">Higher is better</div>
+      </div>
+
+      <div class="col-span-2 sm:col-span-1 bg-slate-900/75 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Fault Ratio</span>
+          <span id="metric-fault-pct" class="font-mono text-sm font-bold text-amber-300">0.0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800 mt-3 p-0.5">
+          <div id="bar-fault-ratio" class="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1.5">Lower is better</div>
+      </div>
+    </section>
+
+    <!-- Visual Frame Timeline Matrix -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span id="active-algo-badge" class="px-2 py-0.5 rounded bg-indigo-600 text-white font-mono text-xs">FIFO</span>
+            Frame Allocation Timeline Grid
+          </h2>
+          <p id="algo-subtitle" class="text-xs text-slate-400 mt-1">
+            Evicts the oldest loaded page in memory (First-In, First-Out).
+          </p>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+          <span class="flex items-center gap-1.5 text-emerald-300">
+            <span class="w-3 h-3 rounded bg-emerald-500/25 border border-emerald-400"></span> Page Hit
+          </span>
+          <span class="flex items-center gap-1.5 text-rose-300">
+            <span class="w-3 h-3 rounded bg-rose-500/25 border border-rose-400"></span> Loaded / Evicted (Fault)
+          </span>
+          <span id="meta-legend" class="flex items-center gap-1.5 text-cyan-300">
+            <span class="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 text-[10px]">t=0</span> Arrival Order
+          </span>
+        </div>
+      </div>
+
+      <!-- Current Step Narrative Callout -->
+      <div id="step-narrative" class="bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-2.5 text-xs font-mono text-slate-300 flex flex-wrap items-center justify-between gap-2">
+        <span>Click any step column below to inspect state.</span>
+      </div>
+
+      <!-- Horizontal Scrollable Matrix Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 pb-1">
+        <table id="timeline-table" class="border-collapse text-center font-mono text-xs min-w-full">
+          <!-- Dynamically rendered by JS -->
+        </table>
+      </div>
+    </section>
+
+    <!-- Bottom Analytics Grid: Side-by-Side Comparison + Belady's Anomaly Explorer -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: All 6 Algorithms Side-by-Side Comparison (6 cols) -->
+      <div class="lg:col-span-6 bg-slate-900/75 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">All-Algorithms Benchmark</h3>
+              <p class="text-xs text-slate-400">Full reference string evaluated with <span id="bench-frames-label" class="text-cyan-400 font-semibold">3 frames</span></p>
+            </div>
+            <span class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Click row to switch
+            </span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/90 font-mono text-[11px] uppercase text-slate-400">
+                  <th class="py-2.5 px-3">Algorithm</th>
+                  <th class="py-2.5 px-3 text-center">Faults</th>
+                  <th class="py-2.5 px-3 text-center">Hits</th>
+                  <th class="py-2.5 px-3 text-right">Hit Ratio</th>
+                  <th class="py-2.5 px-3 w-28">Efficiency</th>
+                </tr>
+              </thead>
+              <tbody id="comparison-table-body" class="divide-y divide-slate-800/70 font-mono">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="mt-3 text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-800/70">
+          <span>★ Optimal (OPT) sets the theoretical minimum page fault lower bound.</span>
+        </div>
+      </div>
+
+      <!-- Right: Belady's Anomaly & Frame Sensitivity Visualizer (6 cols) -->
+      <div class="lg:col-span-6 bg-slate-900/75 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Page Faults vs. Frame Count (1–7)</h3>
+              <p class="text-xs text-slate-400">Detects <span class="text-amber-300 font-semibold">Belady's Anomaly</span> (when increasing frames increases faults)</p>
+            </div>
+            <span id="belady-alert-badge" class="hidden text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+              ⚠️ BELADY'S ANOMALY DETECTED!
+            </span>
+          </div>
+
+          <!-- Interactive SVG Line Chart -->
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <svg id="belady-chart" viewBox="0 0 520 215" class="w-full h-52 overflow-visible">
+              <!-- Rendered dynamically by JS -->
+            </svg>
+          </div>
+        </div>
+
+        <!-- Chart Legend & Anomaly Explanation -->
+        <div class="mt-3 pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-4 font-mono">
+            <span class="flex items-center gap-1.5 text-amber-300">
+              <span class="w-3 h-0.5 bg-amber-400 inline-block"></span> FIFO
+            </span>
+            <span class="flex items-center gap-1.5 text-cyan-300">
+              <span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> LRU
+            </span>
+            <span class="flex items-center gap-1.5 text-emerald-300">
+              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> OPT
+            </span>
+          </div>
+          <span id="belady-status-text" class="text-slate-400">Stack algorithms (LRU, OPT) never suffer Belady's anomaly.</span>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Algorithms Pseudocode & Reference Guide Modal -->
+  <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Page Replacement Algorithms Reference</h2>
+          <p class="text-xs text-slate-400">Eviction rules, tie-breakers, hardware overhead, and Belady's Anomaly properties</p>
+        </div>
+        <button onclick="toggleModal('guide-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-indigo-400 text-sm">1. FIFO (First-In, First-Out)</div>
+          <p class="text-slate-300">Maintains a simple queue of page arrival times. On a page fault, evicts the page that has been in RAM the longest.</p>
+          <p class="text-amber-300/90 font-mono text-[11px]">Drawback: Suffers from Belady's Anomaly (e.g. trace 1 2 3 4 1 2 5 1 2 3 4 5 with 3 vs 4 frames).</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-cyan-400 text-sm">2. LRU (Least Recently Used)</div>
+          <p class="text-slate-300">Exploits temporal locality by evicting the page whose last access timestamp is furthest in the past.</p>
+          <p class="text-emerald-300/90 font-mono text-[11px]">Property: Stack algorithm — guaranteed immune to Belady's Anomaly.</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-emerald-400 text-sm">3. Optimal (OPT / Belady's Algorithm)</div>
+          <p class="text-slate-300">Looks ahead in the reference string and evicts the page that will not be used for the longest period of time.</p>
+          <p class="text-slate-400 font-mono text-[11px]">Note: Impossible to implement in real OS kernels; serves as theoretical benchmark.</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-purple-400 text-sm">4. MRU (Most Recently Used)</div>
+          <p class="text-slate-300">Evicts the most recently accessed page first. Useful when older pages are more likely to be reused (e.g., cyclic scans).</p>
+          <p class="text-slate-400 font-mono text-[11px]">Property: Also a stack algorithm.</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-amber-400 text-sm">5. LFU (Least Frequently Used)</div>
+          <p class="text-slate-300">Tracks reference count per resident page and evicts the page with the lowest frequency. Uses FIFO arrival order to break ties.</p>
+          <p class="text-slate-400 font-mono text-[11px]">Drawback: Stale pages with high initial counts can linger ("cache pollution").</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div class="font-bold text-rose-400 text-sm">6. Second Chance / Clock Algorithm</div>
+          <p class="text-slate-300">Circular FIFO with a hardware Reference Bit (R). On hit, R=1. On fault, clock hand sweeps: if R=1, clears R=0 and advances; if R=0, evicts.</p>
+          <p class="text-emerald-300/90 font-mono text-[11px]">Real-world use: Practical low-overhead approximation of LRU in OS kernels.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Simulator Engine & Interactive UI -->
+  <script>
+    // =========================================================================
+    // 1. STATE & PRESETS
+    // =========================================================================
+    const PRESETS = {
+      classic:  [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1],
+      belady:   [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5],
+      locality: [1, 2, 1, 3, 1, 2, 4, 2, 3, 2, 5, 2, 3, 1, 2, 1],
+      random:   []
+    };
+
+    const ALGO_META = {
+      FIFO:  { name: 'FIFO',  desc: 'Evicts the oldest page loaded into RAM (First-In, First-Out).', metaLabel: 't=N Arrival Order' },
+      LRU:   { name: 'LRU',   desc: 'Evicts the page that has gone the longest time without being referenced.', metaLabel: 'u=N Last Used Step' },
+      OPT:   { name: 'OPT',   desc: 'Evicts the page that will not be referenced for the longest time in the future.', metaLabel: 'next=N Next Use Distance' },
+      MRU:   { name: 'MRU',   desc: 'Evicts the page that was most recently referenced.', metaLabel: 'u=N Last Used Step' },
+      LFU:   { name: 'LFU',   desc: 'Evicts the resident page with the lowest access count (FIFO tie-breaker).', metaLabel: 'f=N Frequency Count' },
+      CLOCK: { name: 'CLOCK', desc: 'Circular queue with Reference bit (R). Clears R=1 → R=0 on sweep; evicts first R=0.', metaLabel: 'R=1/0 & ➤ Clock Hand' }
+    };
+
+    const state = {
+      algorithm: 'FIFO',
+      numFrames: 3,
+      refString: [...PRESETS.classic],
+      currentStep: PRESETS.classic.length, // 1..N (0 means unstarted)
+      autoPlayTimer: null
+    };
+
+    // =========================================================================
+    // 2. CORE SIMULATION ENGINE FOR ALL 6 ALGORITHMS
+    // =========================================================================
+    function simulateAlgorithm(algo, refString, numFrames) {
+      // Each slot in frames holds null or { page, loadedAt, lastUsed, freq, refBit }
+      const frames = Array(numFrames).fill(null);
+      let clockHand = 0;
+      let hits = 0;
+      let faults = 0;
+      const steps = [];
+
+      for (let t = 0; t < refString.length; t++) {
+        const page = refString[t];
+        const hitIdx = frames.findIndex(slot => slot !== null && slot.page === page);
+
+        let isHit = false;
+        let targetSlot = -1;
+        let evictedPage = null;
+        let explanation = '';
+
+        if (hitIdx !== -1) {
+          // PAGE HIT
+          isHit = true;
+          hits++;
+          targetSlot = hitIdx;
+          frames[hitIdx].lastUsed = t;
+          frames[hitIdx].freq += 1;
+          frames[hitIdx].refBit = 1;
+          explanation = `Step ${t + 1}: Page ${page} is already in Frame ${hitIdx + 1} → HIT.`;
+        } else {
+          // PAGE FAULT
+          isHit = false;
+          faults++;
+          const emptyIdx = frames.findIndex(slot => slot === null);
+
+          if (emptyIdx !== -1) {
+            // Free frame available
+            targetSlot = emptyIdx;
+            frames[emptyIdx] = { page, loadedAt: t, lastUsed: t, freq: 1, refBit: 1 };
+            if (algo === 'CLOCK') {
+              clockHand = (emptyIdx + 1) % numFrames;
+            }
+            explanation = `Step ${t + 1}: Page ${page} fault → Loaded into empty Frame ${emptyIdx + 1}.`;
+          } else {
+            // Frame replacement required
+            if (algo === 'FIFO') {
+              targetSlot = frames.reduce((oldest, slot, idx) =>
+                slot.loadedAt < frames[oldest].loadedAt ? idx : oldest, 0);
+            } else if (algo === 'LRU') {
+              targetSlot = frames.reduce((lruIdx, slot, idx) =>
+                slot.lastUsed < frames[lruIdx].lastUsed ? idx : lruIdx, 0);
+            } else if (algo === 'MRU') {
+              targetSlot = frames.reduce((mruIdx, slot, idx) =>
+                slot.lastUsed > frames[mruIdx].lastUsed ? idx : mruIdx, 0);
+            } else if (algo === 'OPT') {
+              let farthestDist = -1;
+              targetSlot = 0;
+              for (let i = 0; i < numFrames; i++) {
+                const nextPos = refString.indexOf(frames[i].page, t + 1);
+                const dist = nextPos === -1 ? Infinity : nextPos;
+                if (dist > farthestDist) {
+                  farthestDist = dist;
+                  targetSlot = i;
+                }
+              }
+            } else if (algo === 'LFU') {
+              targetSlot = frames.reduce((lfuIdx, slot, idx) => {
+                if (slot.freq < frames[lfuIdx].freq) return idx;
+                if (slot.freq === frames[lfuIdx].freq && slot.loadedAt < frames[lfuIdx].loadedAt) return idx;
+                return lfuIdx;
+              }, 0);
+            } else if (algo === 'CLOCK') {
+              while (true) {
+                if (frames[clockHand].refBit === 0) {
+                  targetSlot = clockHand;
+                  clockHand = (clockHand + 1) % numFrames;
+                  break;
+                } else {
+                  // Give second chance
+                  frames[clockHand].refBit = 0;
+                  clockHand = (clockHand + 1) % numFrames;
+                }
+              }
+            }
+
+            evictedPage = frames[targetSlot].page;
+            frames[targetSlot] = { page, loadedAt: t, lastUsed: t, freq: 1, refBit: 1 };
+            explanation = `Step ${t + 1}: Page ${page} fault → Evicted Page ${evictedPage} from Frame ${targetSlot + 1}.`;
+          }
+        }
+
+        // Compute future distance snapshot for OPT display
+        const snapshot = frames.map((slot, idx) => {
+          if (!slot) return null;
+          let nextUse = null;
+          if (algo === 'OPT') {
+            const pos = refString.indexOf(slot.page, t + 1);
+            nextUse = pos === -1 ? '∞' : (pos - t);
+          }
+          return {
+            ...slot,
+            nextUse,
+            isClockHand: algo === 'CLOCK' && idx === clockHand
+          };
+        });
+
+        steps.push({
+          stepIndex: t,
+          page,
+          isHit,
+          targetSlot,
+          evictedPage,
+          clockHand,
+          explanation,
+          frames: snapshot
+        });
+      }
+
+      return { steps, hits, faults, total: refString.length };
+    }
+
+    // =========================================================================
+    // 3. USER CONTROLS & PLAYBACK HANDLERS
+    // =========================================================================
+    function parseReferenceString(raw) {
+      const tokens = raw
+        .trim()
+        .split(/[\s,;|]+/)
+        .filter(tok => tok.length > 0 && /^-?\d+$/.test(tok));
+      return tokens.slice(0, 40).map(n => parseInt(n, 10));
+    }
+
+    function handleReferenceInput() {
+      stopAutoPlay();
+      const parsed = parseReferenceString(document.getElementById('ref-input').value);
+      state.refString = parsed.length > 0 ? parsed : [0];
+      state.currentStep = state.refString.length;
+      renderAll();
+    }
+
+    function applyPreset(name) {
+      stopAutoPlay();
+      if (name === 'random') {
+        const seq = Array.from({ length: 18 }, () => Math.floor(Math.random() * 7));
+        state.refString = seq;
+      } else {
+        state.refString = [...PRESETS[name]];
+      }
+      document.getElementById('ref-input').value = state.refString.join(' ');
+      if (name === 'belady') {
+        setFrames(3, false);
+        selectAlgorithm('FIFO', false);
+      }
+      state.currentStep = state.refString.length;
+      renderAll();
+    }
+
+    function setFrames(count, shouldRender = true) {
+      state.numFrames = count;
+      document.querySelectorAll('.frame-btn').forEach(btn => {
+        const f = parseInt(btn.dataset.f, 10);
+        if (f === count) {
+          btn.classList.add('bg-cyan-600', 'text-white');
+          btn.classList.remove('text-slate-400', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-cyan-600', 'text-white');
+          btn.classList.add('text-slate-400', 'hover:text-white');
+        }
+      });
+      if (shouldRender) renderAll();
+    }
+
+    function selectAlgorithm(algo, shouldRender = true) {
+      state.algorithm = algo;
+      document.querySelectorAll('.algo-tab').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+        btn.classList.add('text-slate-400', 'hover:text-white');
+      });
+      const active = document.getElementById(`tab-${algo}`);
+      active.classList.remove('text-slate-400', 'hover:text-white');
+      active.classList.add('bg-indigo-600', 'text-white', 'shadow');
+      if (shouldRender) renderAll();
+    }
+
+    function resetPlayback() {
+      stopAutoPlay();
+      state.currentStep = 0;
+      renderAll();
+    }
+
+    function stepForward() {
+      if (state.currentStep < state.refString.length) {
+        state.currentStep++;
+        renderAll();
+      } else {
+        stopAutoPlay();
+      }
+    }
+
+    function stepBackward() {
+      stopAutoPlay();
+      if (state.currentStep > 0) {
+        state.currentStep--;
+        renderAll();
+      }
+    }
+
+    function runAllSteps() {
+      stopAutoPlay();
+      state.currentStep = state.refString.length;
+      renderAll();
+    }
+
+    function jumpToStep(stepNumber) {
+      stopAutoPlay();
+      state.currentStep = stepNumber;
+      renderAll();
+    }
+
+    function toggleAutoPlay() {
+      if (state.autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      if (state.currentStep >= state.refString.length) {
+        state.currentStep = 0;
+        renderAll();
+      }
+      const btn = document.getElementById('btn-autoplay');
+      btn.textContent = '⏸ Pause';
+      btn.classList.remove('bg-emerald-600/20', 'text-emerald-300', 'border-emerald-500/40');
+      btn.classList.add('bg-amber-600/20', 'text-amber-300', 'border-amber-500/40');
+
+      const speed = 1350 - parseInt(document.getElementById('speed-slider').value, 10);
+      state.autoPlayTimer = setInterval(() => {
+        if (state.currentStep < state.refString.length) {
+          state.currentStep++;
+          renderAll();
+        } else {
+          stopAutoPlay();
+        }
+      }, speed);
+    }
+
+    function stopAutoPlay() {
+      if (state.autoPlayTimer) {
+        clearInterval(state.autoPlayTimer);
+        state.autoPlayTimer = null;
+      }
+      const btn = document.getElementById('btn-autoplay');
+      btn.textContent = '▶ Auto-Play';
+      btn.classList.remove('bg-amber-600/20', 'text-amber-300', 'border-amber-500/40');
+      btn.classList.add('bg-emerald-600/20', 'text-emerald-300', 'border-emerald-500/40');
+    }
+
+    // =========================================================================
+    // 4. RENDERING: TIMELINE MATRIX, METRICS, BENCHMARK & BELADY CHART
+    // =========================================================================
+    function renderAll() {
+      const sim = simulateAlgorithm(state.algorithm, state.refString, state.numFrames);
+      renderMetrics(sim);
+      renderTimelineGrid(sim);
+      renderComparisonTable();
+      renderBeladyChart();
+    }
+
+    function renderMetrics(sim) {
+      const totalRefs = state.refString.length;
+      const activeSteps = sim.steps.slice(0, state.currentStep);
+      const hits = activeSteps.filter(s => s.isHit).length;
+      const faults = activeSteps.filter(s => !s.isHit).length;
+      const processed = activeSteps.length;
+
+      const hitPct = processed > 0 ? ((hits / processed) * 100).toFixed(1) : '0.0';
+      const faultPct = processed > 0 ? ((faults / processed) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('ref-count-badge').textContent = `${totalRefs} references`;
+      document.getElementById('metric-progress').textContent = `${processed} / ${totalRefs}`;
+      document.getElementById('metric-hits').textContent = hits;
+      document.getElementById('metric-faults').textContent = faults;
+      document.getElementById('metric-hit-pct').textContent = `${hitPct}%`;
+      document.getElementById('metric-fault-pct').textContent = `${faultPct}%`;
+      document.getElementById('bar-hit-ratio').style.width = `${hitPct}%`;
+      document.getElementById('bar-fault-ratio').style.width = `${faultPct}%`;
+
+      const meta = ALGO_META[state.algorithm];
+      document.getElementById('active-algo-badge').textContent = meta.name;
+      document.getElementById('algo-subtitle').textContent = meta.desc;
+      document.getElementById('meta-legend').innerHTML = `<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px]">${meta.metaLabel}</span>`;
+    }
+
+    function formatCellMeta(slot) {
+      if (!slot) return '';
+      switch (state.algorithm) {
+        case 'FIFO':
+          return `t=${slot.loadedAt + 1}`;
+        case 'LRU':
+        case 'MRU':
+          return `u=${slot.lastUsed + 1}`;
+        case 'OPT':
+          return `next:${slot.nextUse}`;
+        case 'LFU':
+          return `f=${slot.freq}`;
+        case 'CLOCK':
+          return `${slot.isClockHand ? '➤' : ''}R=${slot.refBit}`;
+        default:
+          return '';
+      }
+    }
+
+    function renderTimelineGrid(sim) {
+      const table = document.getElementById('timeline-table');
+      const narrative = document.getElementById('step-narrative');
+      const total = state.refString.length;
+
+      if (state.currentStep > 0 && sim.steps[state.currentStep - 1]) {
+        const cur = sim.steps[state.currentStep - 1];
+        const statusBadge = cur.isHit
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">HIT</span>`
+          : `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">FAULT</span>`;
+        narrative.innerHTML = `
+          <div class="flex items-center gap-2">
+            ${statusBadge}
+            <span>${cur.explanation}</span>
+          </div>
+          ${cur.evictedPage !== null ? `<span class="text-amber-300">Victim Evicted: Page ${cur.evictedPage}</span>` : ''}
+        `;
+      } else {
+        narrative.innerHTML = `<span class="text-slate-400">Simulation at Step 0. Press <strong>Next ▶</strong> or <strong>Auto-Play</strong> to step through references.</span>`;
+      }
+
+      // Header Row: Reference String
+      let thead = `
+        <thead>
+          <tr class="border-b border-slate-800 bg-slate-900/95">
+            <th class="sticky left-0 z-10 bg-slate-900 py-2.5 px-3 text-left text-[11px] uppercase text-slate-400 border-r border-slate-800 min-w-[92px]">
+              Ref Page
+            </th>
+      `;
+
+      for (let t = 0; t < total; t++) {
+        const isCurrent = t === state.currentStep - 1;
+        const isFuture = t >= state.currentStep;
+        const colHighlight = isCurrent
+          ? 'bg-indigo-600/30 text-white ring-1 ring-inset ring-indigo-400'
+          : isFuture
+          ? 'text-slate-600 hover:text-slate-300'
+          : 'text-slate-200 hover:bg-slate-800/70';
+
+        thead += `
+          <th onclick="jumpToStep(${t + 1})" class="py-2 px-2.5 min-w-[54px] cursor-pointer transition ${colHighlight}" title="Jump to Step ${t + 1}">
+            <div class="text-[9px] text-slate-500 font-normal">#${t + 1}</div>
+            <div class="text-sm font-bold">${state.refString[t]}</div>
+          </th>
+        `;
+      }
+      thead += `</tr></thead>`;
+
+      // Body Rows: Physical Frames
+      let tbody = `<tbody class="divide-y divide-slate-800/70">`;
+      for (let f = 0; f < state.numFrames; f++) {
+        tbody += `
+          <tr>
+            <td class="sticky left-0 z-10 bg-slate-900/95 py-2.5 px-3 text-left text-[11px] font-semibold text-slate-400 border-r border-slate-800">
+              Frame ${f + 1}
+            </td>
+        `;
+
+        for (let t = 0; t < total; t++) {
+          if (t >= state.currentStep) {
+            tbody += `<td class="py-2 px-2 text-slate-800 border-l border-slate-900">·</td>`;
+            continue;
+          }
+
+          const step = sim.steps[t];
+          const slot = step.frames[f];
+          const isTarget = step.targetSlot === f;
+          const isLastStep = t === state.currentStep - 1;
+
+          if (!slot) {
+            tbody += `<td class="py-2 px-2 text-slate-700 border-l border-slate-800/50">—</td>`;
+          } else {
+            let cellStyle = 'bg-slate-900/40 text-slate-300';
+            if (isTarget && step.isHit) {
+              cellStyle = 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/50 font-bold';
+            } else if (isTarget && !step.isHit) {
+              cellStyle = 'bg-rose-500/20 text-rose-200 border border-rose-500/50 font-bold';
+            }
+
+            const metaText = formatCellMeta(slot);
+            tbody += `
+              <td class="p-1.5 border-l border-slate-800/50 ${isLastStep ? 'bg-indigo-500/5' : ''}">
+                <div class="rounded-lg py-1 px-1.5 ${cellStyle} ${isLastStep && isTarget ? 'cell-pop' : ''}">
+                  <div class="text-sm leading-tight">${slot.page}</div>
+                  <div class="text-[9px] leading-tight opacity-75 mt-0.5">${metaText}</div>
+                </div>
+              </td>
+            `;
+          }
+        }
+        tbody += `</tr>`;
+      }
+
+      // Status Footer Row (HIT / FAULT)
+      tbody += `
+        <tr class="bg-slate-900/80 border-t border-slate-800">
+          <td class="sticky left-0 z-10 bg-slate-900 py-2 px-3 text-left text-[11px] font-bold uppercase text-slate-400 border-r border-slate-800">
+            Status
+          </td>
+      `;
+      for (let t = 0; t < total; t++) {
+        if (t >= state.currentStep) {
+          tbody += `<td class="py-2 px-2 text-slate-700 text-[10px]">—</td>`;
+        } else {
+          const isHit = sim.steps[t].isHit;
+          tbody += `
+            <td class="py-2 px-1.5 border-l border-slate-800/50">
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${isHit ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                ${isHit ? 'HIT' : 'MISS'}
+              </span>
+            </td>
+          `;
+        }
+      }
+      tbody += `</tr></tbody>`;
+
+      table.innerHTML = thead + tbody;
+    }
+
+    function renderComparisonTable() {
+      const algos = ['FIFO', 'LRU', 'OPT', 'MRU', 'LFU', 'CLOCK'];
+      const results = algos.map(algo => ({
+        algo,
+        ...simulateAlgorithm(algo, state.refString, state.numFrames)
+      }));
+
+      const minFaults = Math.min(...results.map(r => r.faults));
+      document.getElementById('bench-frames-label').textContent = `${state.numFrames} frames`;
+
+      const tbody = document.getElementById('comparison-table-body');
+      tbody.innerHTML = results.map(r => {
+        const hitRate = r.total > 0 ? ((r.hits / r.total) * 100).toFixed(1) : '0.0';
+        const isActive = r.algo === state.algorithm;
+        const isBest = r.faults === minFaults;
+
+        return `
+          <tr onclick="selectAlgorithm('${r.algo}')" class="cursor-pointer transition ${isActive ? 'bg-indigo-600/20 text-white' : 'hover:bg-slate-900/70 text-slate-300'}">
+            <td class="py-2.5 px-3 font-semibold flex items-center gap-1.5">
+              <span>${ALGO_META[r.algo].name}</span>
+              ${isBest ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">BEST</span>' : ''}
+            </td>
+            <td class="py-2.5 px-3 text-center text-rose-400 font-bold">${r.faults}</td>
+            <td class="py-2.5 px-3 text-center text-emerald-400 font-bold">${r.hits}</td>
+            <td class="py-2.5 px-3 text-right">${hitRate}%</td>
+            <td class="py-2.5 px-3">
+              <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                <div class="h-full ${isBest ? 'bg-emerald-400' : 'bg-cyan-500'}" style="width: ${hitRate}%"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderBeladyChart() {
+      const svg = document.getElementById('belady-chart');
+      const frameRange = [1, 2, 3, 4, 5, 6, 7];
+
+      const fifoPoints = frameRange.map(f => simulateAlgorithm('FIFO', state.refString, f).faults);
+      const lruPoints  = frameRange.map(f => simulateAlgorithm('LRU',  state.refString, f).faults);
+      const optPoints  = frameRange.map(f => simulateAlgorithm('OPT',  state.refString, f).faults);
+
+      // Check for Belady's Anomaly in FIFO: faults[i] > faults[i-1]
+      let anomalyFrames = null;
+      for (let i = 1; i < fifoPoints.length; i++) {
+        if (fifoPoints[i] > fifoPoints[i - 1]) {
+          anomalyFrames = [frameRange[i - 1], frameRange[i], fifoPoints[i - 1], fifoPoints[i]];
+          break;
+        }
+      }
+
+      const badge = document.getElementById('belady-alert-badge');
+      const statusText = document.getElementById('belady-status-text');
+      if (anomalyFrames) {
+        badge.classList.remove('hidden');
+        statusText.innerHTML = `<span class="text-amber-300 font-semibold">FIFO anomaly:</span> ${anomalyFrames[0]} frames (${anomalyFrames[2]} faults) → ${anomalyFrames[1]} frames (${anomalyFrames[3]} faults)!`;
+      } else {
+        badge.classList.add('hidden');
+        statusText.textContent = 'No Belady anomaly on this trace (try the "Belady\'s Anomaly" preset).';
+      }
+
+      const maxY = Math.max(1, ...fifoPoints, ...lruPoints, ...optPoints);
+      const padL = 36, padR = 20, padT = 18, padB = 30;
+      const w = 520 - padL - padR;
+      const h = 215 - padT - padB;
+
+      const getX = idx => padL + (idx / (frameRange.length - 1)) * w;
+      const getY = val => padT + h - (val / maxY) * h;
+
+      // Grid lines
+      let gridHtml = '';
+      const yTicks = 4;
+      for (let i = 0; i <= yTicks; i++) {
+        const val = Math.round((maxY / yTicks) * i);
+        const y = getY(val);
+        gridHtml += `
+          <line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="#1e293b" stroke-dasharray="3 3" />
+          <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-family="JetBrains Mono">${val}</text>
+        `;
+      }
+
+      // X-axis frame labels + highlight active frame count
+      frameRange.forEach((f, idx) => {
+        const x = getX(idx);
+        const isSelected = f === state.numFrames;
+        if (isSelected) {
+          gridHtml += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + h}" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.35" />`;
+        }
+        gridHtml += `
+          <text x="${x}" y="${padT + h + 18}" text-anchor="middle" fill="${isSelected ? '#38bdf8' : '#94a3b8'}" font-weight="${isSelected ? '700' : '400'}" font-size="11" font-family="JetBrains Mono">${f}F</text>
+        `;
+      });
+
+      const buildPolyline = (pts, color) => {
+        const coords = pts.map((v, idx) => `${getX(idx)},${getY(v)}`).join(' ');
+        const circles = pts.map((v, idx) => {
+          const isCur = frameRange[idx] === state.numFrames;
+          return `<circle cx="${getX(idx)}" cy="${getY(v)}" r="${isCur ? 5 : 3.2}" fill="${color}" stroke="#070b14" stroke-width="1.5" />`;
+        }).join('');
+        return `<polyline fill="none" stroke="${color}" stroke-width="2.2" points="${coords}" />${circles}`;
+      };
+
+      svg.innerHTML = `
+        ${gridHtml}
+        ${buildPolyline(optPoints, '#34d399')}
+        ${buildPolyline(lruPoints, '#22d3ee')}
+        ${buildPolyline(fifoPoints, '#fbbf24')}
+      `;
+    }
+
+    function toggleModal(id) {
+      const el = document.getElementById(id);
+      if (el.classList.contains('hidden')) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    }
+
+    // Boot application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
